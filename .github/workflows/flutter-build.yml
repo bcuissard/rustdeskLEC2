@@ -265,11 +265,7 @@ jobs:
               txt
           )
 
-          print(f"Patched config.rs: RENDEZVOUS_SERVERS={n1}, PUB_KEY={n2}, get_id={n_get}, set_id={n_set}")
-          assert n1 == 1 and n2 >= 1 and n_get >= 1 and n_set >= 1, "Echec patch config.rs"
-          p.write_text(txt)
-
-          # 3. Injection de l'API dans HARD_SETTINGS
+          # 1e. Injection de l'API, du serveur ID et de la clé dans HARD_SETTINGS
           hard_settings_block = f"""pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = {{
               let mut map = HashMap::new();
               map.insert("custom-rendezvous-server".to_string(), {json.dumps(srv)}.to_string());
@@ -283,6 +279,12 @@ jobs:
               hard_settings_block,
               txt
           )
+
+          print(f"Patched config.rs: RENDEZVOUS_SERVERS={n1}, PUB_KEY={n2}, get_id={n_get}, set_id={n_set}, HARD_SETTINGS={n3}")
+          assert n1 == 1 and n2 >= 1 and n_get >= 1 and n_set >= 1 and n3 == 1, "Echec patch config.rs"
+          
+          # Sauvegarde finale APRÈS toutes les modifications
+          p.write_text(txt)
 
           # =====================================================================
           # 2. MainActivity.kt : copier Settings.Global("rustdesk_custom_id") vers filesDir
