@@ -206,6 +206,7 @@ jobs:
           RENDEZVOUS_SERVER: ${{ secrets.RENDEZVOUS_SERVER }}
           RS_PUB_KEY: ${{ secrets.RS_PUB_KEY }}
           PERMANENT_PASSWORD: ${{ secrets.PERMANENT_PASSWORD }}
+          API_SERVER: ${{ secrets.API_SERVER }}
         run: |
           python3 - << 'EOF'
           import os, re, json, pathlib
@@ -213,6 +214,7 @@ jobs:
           srv = os.environ["RENDEZVOUS_SERVER"].strip()
           key = os.environ["RS_PUB_KEY"].strip()
           pwd_rust = json.dumps(os.environ["PERMANENT_PASSWORD"].strip())
+          api = os.environ["API_SERVER"].strip()
 
           # =====================================================================
           # 1. libs/hbb_common/src/config.rs (Serveur, Cle, Custom ID alphanumerique)
@@ -266,6 +268,21 @@ jobs:
           print(f"Patched config.rs: RENDEZVOUS_SERVERS={n1}, PUB_KEY={n2}, get_id={n_get}, set_id={n_set}")
           assert n1 == 1 and n2 >= 1 and n_get >= 1 and n_set >= 1, "Echec patch config.rs"
           p.write_text(txt)
+
+          # 3. Injection de l'API dans HARD_SETTINGS
+          hard_settings_block = f"""pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = {{
+              let mut map = HashMap::new();
+              map.insert("custom-rendezvous-server".to_string(), {json.dumps(srv)}.to_string());
+              map.insert("key".to_string(), {json.dumps(key)}.to_string());
+              map.insert("api-server".to_string(), {json.dumps(api)}.to_string());
+              RwLock::new(map)
+          }};"""
+
+          txt, n3 = re.subn(
+              r"pub static ref HARD_SETTINGS:\s*RwLock<HashMap<String,\s*String>>\s*=\s*Default::default\(\);",
+              hard_settings_block,
+              txt
+          )
 
           # =====================================================================
           # 2. MainActivity.kt : copier Settings.Global("rustdesk_custom_id") vers filesDir
